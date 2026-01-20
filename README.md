@@ -43,12 +43,31 @@ cd product-image-maker
 npm install
 ```
 
-3. Start the development server:
+### Running the Application
+
+**Start the development server:**
 ```bash
 npm run dev
 ```
 
-4. Open your browser and navigate to `http://localhost:5173`
+The application will start on `http://localhost:5173` (or the next available port if 5173 is in use).
+
+**Stop the development server:**
+
+Press `Ctrl + C` in the terminal where the server is running.
+
+Alternatively, you can kill the process from another terminal:
+```bash
+pkill -f vite
+```
+
+**To run again after stopping:**
+
+Simply navigate to the project directory and run:
+```bash
+cd /path/to/product-image-maker
+npm run dev
+```
 
 ### Building for Production
 
@@ -57,6 +76,11 @@ npm run build
 ```
 
 The production-ready files will be in the `dist` directory.
+
+**Preview the production build:**
+```bash
+npm run preview
+```
 
 ## How to Use
 

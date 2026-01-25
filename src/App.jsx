@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import ImageUploader from './components/ImageUploader';
 import ImageCanvas from './components/ImageCanvas';
+import PreviewCanvas from './components/PreviewCanvas';
 import ExportPanel from './components/ExportPanel';
 
 function App() {
@@ -19,12 +20,36 @@ function App() {
   const [selectedLayer, setSelectedLayer] = useState(null);
   const canvasRef = useRef(null);
 
+  // Preview garment states
+  const [preview1ShirtImage, setPreview1ShirtImage] = useState(null);
+  const [preview1ShirtPosition, setPreview1ShirtPosition] = useState({ x: 0, y: 0 });
+  const [preview1ShirtScale, setPreview1ShirtScale] = useState(1);
+  const [preview1DesignPosition, setPreview1DesignPosition] = useState({ x: 0, y: 0 });
+  const [preview1DesignScale, setPreview1DesignScale] = useState(1);
+
+  const [preview2ShirtImage, setPreview2ShirtImage] = useState(null);
+  const [preview2ShirtPosition, setPreview2ShirtPosition] = useState({ x: 0, y: 0 });
+  const [preview2ShirtScale, setPreview2ShirtScale] = useState(1);
+  const [preview2DesignPosition, setPreview2DesignPosition] = useState({ x: 0, y: 0 });
+  const [preview2DesignScale, setPreview2DesignScale] = useState(1);
+
+  const [preview3ShirtImage, setPreview3ShirtImage] = useState(null);
+  const [preview3ShirtPosition, setPreview3ShirtPosition] = useState({ x: 0, y: 0 });
+  const [preview3ShirtScale, setPreview3ShirtScale] = useState(1);
+  const [preview3DesignPosition, setPreview3DesignPosition] = useState({ x: 0, y: 0 });
+  const [preview3DesignScale, setPreview3DesignScale] = useState(1);
+
+  // Preview canvas refs for export
+  const preview1CanvasRef = useRef(null);
+  const preview2CanvasRef = useRef(null);
+  const preview3CanvasRef = useRef(null);
+
   const handleBackgroundLoad = (imageData) => {
     setBackgroundImage(imageData.image);
 
     // Always set to a reasonable initial size
-    const canvasWidth = 1200;
-    const canvasHeight = 1200;
+    const canvasWidth = 600;
+    const canvasHeight = 600;
 
     // Calculate scale to fit background within canvas
     const maxWidth = canvasWidth * 0.9;
@@ -53,7 +78,7 @@ function App() {
     setShirtImage(imageData.image);
 
     if (backgroundImage) {
-      const canvasWidth = Math.min(backgroundImage.width, 1200);
+      const canvasWidth = Math.min(backgroundImage.width, 600);
       const canvasHeight = (backgroundImage.height * canvasWidth) / backgroundImage.width;
 
       // Calculate scale to fit shirt within canvas (with 80% max size)
@@ -87,7 +112,7 @@ function App() {
     setDesignImage(imageData.image);
 
     if (backgroundImage) {
-      const canvasWidth = Math.min(backgroundImage.width, 1200);
+      const canvasWidth = Math.min(backgroundImage.width, 600);
       const canvasHeight = (backgroundImage.height * canvasWidth) / backgroundImage.width;
 
       // Calculate scale to fit design within canvas (with 40% max size for design)
@@ -107,13 +132,130 @@ function App() {
       const scaledWidth = imageData.width * initialScale;
       const scaledHeight = imageData.height * initialScale;
 
-      setDesignPosition({
+      const position = {
         x: (canvasWidth - scaledWidth) / 2,
         y: (canvasHeight - scaledHeight) / 2
-      });
+      };
+
+      setDesignPosition(position);
+
+      // Initialize preview design positions and scales (scaled for 300x300 preview)
+      const previewPosition = scalePositionForPreview(position);
+      const previewScale = initialScale * 0.5; // Scale down for smaller canvas
+      setPreview1DesignPosition(previewPosition);
+      setPreview1DesignScale(previewScale);
+      setPreview2DesignPosition(previewPosition);
+      setPreview2DesignScale(previewScale);
+      setPreview3DesignPosition(previewPosition);
+      setPreview3DesignScale(previewScale);
     } else {
       setDesignPosition({ x: 100, y: 100 });
       setDesignScale(1);
+    }
+  };
+
+  // Scaling utility for preview canvases (300x300 vs 600x600)
+  const scalePositionForPreview = (position) => ({
+    x: position.x * 0.5,
+    y: position.y * 0.5
+  });
+
+  // Preview garment upload handlers
+  const handlePreview1ShirtLoad = (imageData) => {
+    setPreview1ShirtImage(imageData.image);
+
+    // Auto-center on 300x300 canvas with max 80% size
+    const previewCanvasWidth = 300;
+    const previewCanvasHeight = 300;
+    const maxWidth = previewCanvasWidth * 0.8;
+    const maxHeight = previewCanvasHeight * 0.8;
+
+    let initialScale = 1;
+    if (imageData.width > maxWidth || imageData.height > maxHeight) {
+      const scaleX = maxWidth / imageData.width;
+      const scaleY = maxHeight / imageData.height;
+      initialScale = Math.min(scaleX, scaleY);
+    }
+
+    setPreview1ShirtScale(initialScale);
+
+    // Center garment on preview canvas
+    const scaledWidth = imageData.width * initialScale;
+    const scaledHeight = imageData.height * initialScale;
+
+    setPreview1ShirtPosition({
+      x: (previewCanvasWidth - scaledWidth) / 2,
+      y: (previewCanvasHeight - scaledHeight) / 2
+    });
+
+    // Initialize design position/scale from main canvas (scaled for preview)
+    if (designImage) {
+      setPreview1DesignPosition(scalePositionForPreview(designPosition));
+      setPreview1DesignScale(designScale * 0.5);
+    }
+  };
+
+  const handlePreview2ShirtLoad = (imageData) => {
+    setPreview2ShirtImage(imageData.image);
+
+    const previewCanvasWidth = 300;
+    const previewCanvasHeight = 300;
+    const maxWidth = previewCanvasWidth * 0.8;
+    const maxHeight = previewCanvasHeight * 0.8;
+
+    let initialScale = 1;
+    if (imageData.width > maxWidth || imageData.height > maxHeight) {
+      const scaleX = maxWidth / imageData.width;
+      const scaleY = maxHeight / imageData.height;
+      initialScale = Math.min(scaleX, scaleY);
+    }
+
+    setPreview2ShirtScale(initialScale);
+
+    const scaledWidth = imageData.width * initialScale;
+    const scaledHeight = imageData.height * initialScale;
+
+    setPreview2ShirtPosition({
+      x: (previewCanvasWidth - scaledWidth) / 2,
+      y: (previewCanvasHeight - scaledHeight) / 2
+    });
+
+    // Initialize design position/scale from main canvas (scaled for preview)
+    if (designImage) {
+      setPreview2DesignPosition(scalePositionForPreview(designPosition));
+      setPreview2DesignScale(designScale * 0.5);
+    }
+  };
+
+  const handlePreview3ShirtLoad = (imageData) => {
+    setPreview3ShirtImage(imageData.image);
+
+    const previewCanvasWidth = 300;
+    const previewCanvasHeight = 300;
+    const maxWidth = previewCanvasWidth * 0.8;
+    const maxHeight = previewCanvasHeight * 0.8;
+
+    let initialScale = 1;
+    if (imageData.width > maxWidth || imageData.height > maxHeight) {
+      const scaleX = maxWidth / imageData.width;
+      const scaleY = maxHeight / imageData.height;
+      initialScale = Math.min(scaleX, scaleY);
+    }
+
+    setPreview3ShirtScale(initialScale);
+
+    const scaledWidth = imageData.width * initialScale;
+    const scaledHeight = imageData.height * initialScale;
+
+    setPreview3ShirtPosition({
+      x: (previewCanvasWidth - scaledWidth) / 2,
+      y: (previewCanvasHeight - scaledHeight) / 2
+    });
+
+    // Initialize design position/scale from main canvas (scaled for preview)
+    if (designImage) {
+      setPreview3DesignPosition(scalePositionForPreview(designPosition));
+      setPreview3DesignScale(designScale * 0.5);
     }
   };
 
@@ -136,6 +278,21 @@ function App() {
     setSelectedLayer(null);
   };
 
+  const handleExportPreview = (canvasRef, filename) => {
+    if (!canvasRef.current) return;
+
+    const canvas = canvasRef.current.exportCanvas(grayscaleDesign);
+
+    canvas.toBlob((blob) => {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = `${filename}.png`;
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+  };
+
   const handleClearAll = () => {
     if (window.confirm('Are you sure you want to clear all images?')) {
       setBackgroundColor('#ffffff');
@@ -151,6 +308,23 @@ function App() {
       setDesignScale(1);
       setGrayscaleDesign(false);
       setSelectedLayer(null);
+
+      // Reset preview garments
+      setPreview1ShirtImage(null);
+      setPreview1ShirtPosition({ x: 0, y: 0 });
+      setPreview1ShirtScale(1);
+      setPreview1DesignPosition({ x: 0, y: 0 });
+      setPreview1DesignScale(1);
+      setPreview2ShirtImage(null);
+      setPreview2ShirtPosition({ x: 0, y: 0 });
+      setPreview2ShirtScale(1);
+      setPreview2DesignPosition({ x: 0, y: 0 });
+      setPreview2DesignScale(1);
+      setPreview3ShirtImage(null);
+      setPreview3ShirtPosition({ x: 0, y: 0 });
+      setPreview3ShirtScale(1);
+      setPreview3DesignPosition({ x: 0, y: 0 });
+      setPreview3DesignScale(1);
     }
   };
 
@@ -233,30 +407,122 @@ function App() {
               )}
             </div>
 
-            {/* Color Picker - Always visible */}
-            {!backgroundImage && (
-              <div className="bg-white rounded-lg p-12 text-center border-2 border-dashed border-orange-500">
-                <svg
-                  className="mx-auto h-16 w-16 text-orange-500 mb-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+            {/* Preview Variations Section */}
+            <div className="mt-8">
+              <h3 className="text-xl font-semibold text-white mb-4">
+                Product Variations
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                {/* Preview 1 */}
+                <div className="space-y-3">
+                  <PreviewCanvas
+                    ref={preview1CanvasRef}
+                    onImageLoad={handlePreview1ShirtLoad}
+                    backgroundColor={backgroundColor}
+                    backgroundImage={backgroundImage}
+                    backgroundPosition={scalePositionForPreview(backgroundPosition)}
+                    backgroundScale={backgroundScale * 0.5}
+                    backgroundOpacity={backgroundOpacity}
+                    shirtImage={preview1ShirtImage}
+                    shirtPosition={preview1ShirtPosition}
+                    shirtScale={preview1ShirtScale}
+                    onShirtPositionChange={setPreview1ShirtPosition}
+                    onShirtScaleChange={setPreview1ShirtScale}
+                    designImage={designImage}
+                    designPosition={preview1DesignPosition}
+                    designScale={preview1DesignScale}
+                    onDesignPositionChange={setPreview1DesignPosition}
+                    onDesignScaleChange={setPreview1DesignScale}
+                    grayscaleDesign={grayscaleDesign}
+                    canvasWidth={300}
+                    canvasHeight={300}
+                    label="Variation 1"
                   />
-                </svg>
-                <h3 className="text-lg font-medium text-black mb-2">
-                  No images uploaded yet
-                </h3>
-                <p className="text-gray-600">
-                  Upload a background image to get started
-                </p>
+
+                  {preview1ShirtImage && (
+                    <button
+                      onClick={() => handleExportPreview(preview1CanvasRef, 'variation-1')}
+                      className="w-full px-3 py-2 bg-orange-600 text-white font-semibold rounded-lg hover:bg-orange-700 transition-colors shadow-lg"
+                    >
+                      Export Variation 1
+                    </button>
+                  )}
+                </div>
+
+                {/* Preview 2 */}
+                <div className="space-y-3">
+                  <PreviewCanvas
+                    ref={preview2CanvasRef}
+                    onImageLoad={handlePreview2ShirtLoad}
+                    backgroundColor={backgroundColor}
+                    backgroundImage={backgroundImage}
+                    backgroundPosition={scalePositionForPreview(backgroundPosition)}
+                    backgroundScale={backgroundScale * 0.5}
+                    backgroundOpacity={backgroundOpacity}
+                    shirtImage={preview2ShirtImage}
+                    shirtPosition={preview2ShirtPosition}
+                    shirtScale={preview2ShirtScale}
+                    onShirtPositionChange={setPreview2ShirtPosition}
+                    onShirtScaleChange={setPreview2ShirtScale}
+                    designImage={designImage}
+                    designPosition={preview2DesignPosition}
+                    designScale={preview2DesignScale}
+                    onDesignPositionChange={setPreview2DesignPosition}
+                    onDesignScaleChange={setPreview2DesignScale}
+                    grayscaleDesign={grayscaleDesign}
+                    canvasWidth={300}
+                    canvasHeight={300}
+                    label="Variation 2"
+                  />
+
+                  {preview2ShirtImage && (
+                    <button
+                      onClick={() => handleExportPreview(preview2CanvasRef, 'variation-2')}
+                      className="w-full px-3 py-2 bg-orange-600 text-white font-semibold rounded-lg hover:bg-orange-700 transition-colors shadow-lg"
+                    >
+                      Export Variation 2
+                    </button>
+                  )}
+                </div>
+
+                {/* Preview 3 */}
+                <div className="space-y-3">
+                  <PreviewCanvas
+                    ref={preview3CanvasRef}
+                    onImageLoad={handlePreview3ShirtLoad}
+                    backgroundColor={backgroundColor}
+                    backgroundImage={backgroundImage}
+                    backgroundPosition={scalePositionForPreview(backgroundPosition)}
+                    backgroundScale={backgroundScale * 0.5}
+                    backgroundOpacity={backgroundOpacity}
+                    shirtImage={preview3ShirtImage}
+                    shirtPosition={preview3ShirtPosition}
+                    shirtScale={preview3ShirtScale}
+                    onShirtPositionChange={setPreview3ShirtPosition}
+                    onShirtScaleChange={setPreview3ShirtScale}
+                    designImage={designImage}
+                    designPosition={preview3DesignPosition}
+                    designScale={preview3DesignScale}
+                    onDesignPositionChange={setPreview3DesignPosition}
+                    onDesignScaleChange={setPreview3DesignScale}
+                    grayscaleDesign={grayscaleDesign}
+                    canvasWidth={300}
+                    canvasHeight={300}
+                    label="Variation 3"
+                  />
+
+                  {preview3ShirtImage && (
+                    <button
+                      onClick={() => handleExportPreview(preview3CanvasRef, 'variation-3')}
+                      className="w-full px-3 py-2 bg-orange-600 text-white font-semibold rounded-lg hover:bg-orange-700 transition-colors shadow-lg"
+                    >
+                      Export Variation 3
+                    </button>
+                  )}
+                </div>
               </div>
-            )}
+            </div>
           </div>
 
           {/* Right Column - Export */}
@@ -311,6 +577,9 @@ function App() {
             {/* Export Panel */}
             <ExportPanel
               canvasRef={canvasRef}
+              preview1CanvasRef={preview1CanvasRef}
+              preview2CanvasRef={preview2CanvasRef}
+              preview3CanvasRef={preview3CanvasRef}
               backgroundImage={backgroundImage}
               shirtImage={shirtImage}
               designImage={designImage}

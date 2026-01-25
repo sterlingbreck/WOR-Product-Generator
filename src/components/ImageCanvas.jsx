@@ -33,47 +33,75 @@ const ImageCanvas = forwardRef(({
       const canvas = canvasRef.current;
       if (!canvas) return null;
 
+      // Export at 5x resolution for high quality (600x600 -> 3000x3000)
+      const exportScale = 5;
       const exportCanvas = document.createElement('canvas');
-      exportCanvas.width = canvas.width;
-      exportCanvas.height = canvas.height;
+      exportCanvas.width = canvas.width * exportScale;
+      exportCanvas.height = canvas.height * exportScale;
       const ctx = exportCanvas.getContext('2d');
 
       // Draw background color
       ctx.fillStyle = backgroundColor || '#ffffff';
       ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
 
-      // Draw background image with opacity
+      // Draw background image with opacity (scaled up for export)
       if (backgroundImage) {
         ctx.globalAlpha = backgroundOpacity;
-        const scaledWidth = backgroundImage.width * backgroundScale;
-        const scaledHeight = backgroundImage.height * backgroundScale;
-        ctx.drawImage(
-          backgroundImage,
-          backgroundPosition.x,
-          backgroundPosition.y,
-          scaledWidth,
-          scaledHeight
-        );
+        const scaledWidth = backgroundImage.width * backgroundScale * exportScale;
+        const scaledHeight = backgroundImage.height * backgroundScale * exportScale;
+
+        // Apply grayscale if enabled
+        if (useGrayscale) {
+          // Create a temporary canvas to apply grayscale filter
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = scaledWidth;
+          tempCanvas.height = scaledHeight;
+          const tempCtx = tempCanvas.getContext('2d');
+
+          tempCtx.drawImage(backgroundImage, 0, 0, scaledWidth, scaledHeight);
+
+          // Get image data and apply grayscale
+          const imageData = tempCtx.getImageData(0, 0, scaledWidth, scaledHeight);
+          const data = imageData.data;
+
+          for (let i = 0; i < data.length; i += 4) {
+            const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            data[i] = gray;     // Red
+            data[i + 1] = gray; // Green
+            data[i + 2] = gray; // Blue
+          }
+
+          tempCtx.putImageData(imageData, 0, 0);
+          ctx.drawImage(tempCanvas, backgroundPosition.x * exportScale, backgroundPosition.y * exportScale);
+        } else {
+          ctx.drawImage(
+            backgroundImage,
+            backgroundPosition.x * exportScale,
+            backgroundPosition.y * exportScale,
+            scaledWidth,
+            scaledHeight
+          );
+        }
         ctx.globalAlpha = 1.0;
       }
 
-      // Draw shirt image
+      // Draw shirt image (scaled up for export)
       if (shirtImage) {
-        const scaledWidth = shirtImage.width * shirtScale;
-        const scaledHeight = shirtImage.height * shirtScale;
+        const scaledWidth = shirtImage.width * shirtScale * exportScale;
+        const scaledHeight = shirtImage.height * shirtScale * exportScale;
         ctx.drawImage(
           shirtImage,
-          shirtPosition.x,
-          shirtPosition.y,
+          shirtPosition.x * exportScale,
+          shirtPosition.y * exportScale,
           scaledWidth,
           scaledHeight
         );
       }
 
-      // Draw design image
+      // Draw design image (scaled up for export)
       if (designImage) {
-        const scaledWidth = designImage.width * designScale;
-        const scaledHeight = designImage.height * designScale;
+        const scaledWidth = designImage.width * designScale * exportScale;
+        const scaledHeight = designImage.height * designScale * exportScale;
 
         if (useGrayscale) {
           // Create a temporary canvas to apply grayscale filter
@@ -100,13 +128,13 @@ const ImageCanvas = forwardRef(({
           tempCtx.putImageData(imageData, 0, 0);
 
           // Draw the grayscale image to the export canvas
-          ctx.drawImage(tempCanvas, designPosition.x, designPosition.y);
+          ctx.drawImage(tempCanvas, designPosition.x * exportScale, designPosition.y * exportScale);
         } else {
           // Draw design normally
           ctx.drawImage(
             designImage,
-            designPosition.x,
-            designPosition.y,
+            designPosition.x * exportScale,
+            designPosition.y * exportScale,
             scaledWidth,
             scaledHeight
           );
@@ -122,13 +150,15 @@ const ImageCanvas = forwardRef(({
   const [resizeCorner, setResizeCorner] = useState(null);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [initialScale, setInitialScale] = useState(1);
+  const [initialDistance, setInitialDistance] = useState(0);
+  const [anchorPoint, setAnchorPoint] = useState({ x: 0, y: 0 });
   const [selectedLayer, setSelectedLayer] = useState(selectedLayerProp || null); // 'background', 'shirt', or 'design'
   const [showControls, setShowControls] = useState(false);
   const [contextMenu, setContextMenu] = useState(null);
 
   const HANDLE_SIZE = 10;
-  const CANVAS_WIDTH = 1200;
-  const CANVAS_HEIGHT = 1200;
+  const CANVAS_WIDTH = 600;
+  const CANVAS_HEIGHT = 600;
 
   // Helper to convert design image to grayscale for display
   const getGrayscaleImage = (image, scale) => {
@@ -179,13 +209,21 @@ const ImageCanvas = forwardRef(({
       const scaledHeight = backgroundImage.height * backgroundScale;
 
       ctx.globalAlpha = backgroundOpacity;
-      ctx.drawImage(
-        backgroundImage,
-        backgroundPosition.x,
-        backgroundPosition.y,
-        scaledWidth,
-        scaledHeight
-      );
+
+      // Apply grayscale if enabled
+      if (grayscaleDesign) {
+        const grayscaleCanvas = getGrayscaleImage(backgroundImage, backgroundScale);
+        ctx.drawImage(grayscaleCanvas, backgroundPosition.x, backgroundPosition.y);
+      } else {
+        ctx.drawImage(
+          backgroundImage,
+          backgroundPosition.x,
+          backgroundPosition.y,
+          scaledWidth,
+          scaledHeight
+        );
+      }
+
       ctx.globalAlpha = 1.0;
 
       // Draw selection box and handles when background is selected
@@ -446,6 +484,38 @@ const ImageCanvas = forwardRef(({
         setResizeCorner(corner);
         setDragStart({ x, y });
         setInitialScale(designScale);
+
+        // Calculate anchor point (opposite corner that stays fixed)
+        const scaledWidth = designImage.width * designScale;
+        const scaledHeight = designImage.height * designScale;
+        let anchorX, anchorY, cornerX, cornerY;
+        if (corner === 'top-left') {
+          cornerX = designPosition.x;
+          cornerY = designPosition.y;
+          anchorX = designPosition.x + scaledWidth;
+          anchorY = designPosition.y + scaledHeight;
+        } else if (corner === 'top-right') {
+          cornerX = designPosition.x + scaledWidth;
+          cornerY = designPosition.y;
+          anchorX = designPosition.x;
+          anchorY = designPosition.y + scaledHeight;
+        } else if (corner === 'bottom-left') {
+          cornerX = designPosition.x;
+          cornerY = designPosition.y + scaledHeight;
+          anchorX = designPosition.x + scaledWidth;
+          anchorY = designPosition.y;
+        } else { // bottom-right
+          cornerX = designPosition.x + scaledWidth;
+          cornerY = designPosition.y + scaledHeight;
+          anchorX = designPosition.x;
+          anchorY = designPosition.y;
+        }
+        setAnchorPoint({ x: anchorX, y: anchorY });
+
+        // Calculate initial distance from the actual corner position (not click position) to anchor
+        // This ensures consistent scaling regardless of where exactly the user clicks within the handle
+        const initialDist = Math.sqrt(Math.pow(cornerX - anchorX, 2) + Math.pow(cornerY - anchorY, 2));
+        setInitialDistance(initialDist);
         return;
       }
 
@@ -469,6 +539,38 @@ const ImageCanvas = forwardRef(({
         setResizeCorner(corner);
         setDragStart({ x, y });
         setInitialScale(shirtScale);
+
+        // Calculate anchor point (opposite corner that stays fixed)
+        const scaledWidth = shirtImage.width * shirtScale;
+        const scaledHeight = shirtImage.height * shirtScale;
+        let anchorX, anchorY, cornerX, cornerY;
+        if (corner === 'top-left') {
+          cornerX = shirtPosition.x;
+          cornerY = shirtPosition.y;
+          anchorX = shirtPosition.x + scaledWidth;
+          anchorY = shirtPosition.y + scaledHeight;
+        } else if (corner === 'top-right') {
+          cornerX = shirtPosition.x + scaledWidth;
+          cornerY = shirtPosition.y;
+          anchorX = shirtPosition.x;
+          anchorY = shirtPosition.y + scaledHeight;
+        } else if (corner === 'bottom-left') {
+          cornerX = shirtPosition.x;
+          cornerY = shirtPosition.y + scaledHeight;
+          anchorX = shirtPosition.x + scaledWidth;
+          anchorY = shirtPosition.y;
+        } else { // bottom-right
+          cornerX = shirtPosition.x + scaledWidth;
+          cornerY = shirtPosition.y + scaledHeight;
+          anchorX = shirtPosition.x;
+          anchorY = shirtPosition.y;
+        }
+        setAnchorPoint({ x: anchorX, y: anchorY });
+
+        // Calculate initial distance from the actual corner position (not click position) to anchor
+        // This ensures consistent scaling regardless of where exactly the user clicks within the handle
+        const initialDist = Math.sqrt(Math.pow(cornerX - anchorX, 2) + Math.pow(cornerY - anchorY, 2));
+        setInitialDistance(initialDist);
         return;
       }
 
@@ -492,6 +594,38 @@ const ImageCanvas = forwardRef(({
         setResizeCorner(corner);
         setDragStart({ x, y });
         setInitialScale(backgroundScale);
+
+        // Calculate anchor point (opposite corner that stays fixed)
+        const scaledWidth = backgroundImage.width * backgroundScale;
+        const scaledHeight = backgroundImage.height * backgroundScale;
+        let anchorX, anchorY, cornerX, cornerY;
+        if (corner === 'top-left') {
+          cornerX = backgroundPosition.x;
+          cornerY = backgroundPosition.y;
+          anchorX = backgroundPosition.x + scaledWidth;
+          anchorY = backgroundPosition.y + scaledHeight;
+        } else if (corner === 'top-right') {
+          cornerX = backgroundPosition.x + scaledWidth;
+          cornerY = backgroundPosition.y;
+          anchorX = backgroundPosition.x;
+          anchorY = backgroundPosition.y + scaledHeight;
+        } else if (corner === 'bottom-left') {
+          cornerX = backgroundPosition.x;
+          cornerY = backgroundPosition.y + scaledHeight;
+          anchorX = backgroundPosition.x + scaledWidth;
+          anchorY = backgroundPosition.y;
+        } else { // bottom-right
+          cornerX = backgroundPosition.x + scaledWidth;
+          cornerY = backgroundPosition.y + scaledHeight;
+          anchorX = backgroundPosition.x;
+          anchorY = backgroundPosition.y;
+        }
+        setAnchorPoint({ x: anchorX, y: anchorY });
+
+        // Calculate initial distance from the actual corner position (not click position) to anchor
+        // This ensures consistent scaling regardless of where exactly the user clicks within the handle
+        const initialDist = Math.sqrt(Math.pow(cornerX - anchorX, 2) + Math.pow(cornerY - anchorY, 2));
+        setInitialDistance(initialDist);
         return;
       }
 
@@ -521,40 +655,37 @@ const ImageCanvas = forwardRef(({
     const y = (e.clientY - rect.top) * scaleY;
 
     if (isResizing && resizeCorner && selectedLayer) {
-      const deltaX = x - dragStart.x;
-      const deltaY = y - dragStart.y;
-      const delta = Math.max(Math.abs(deltaX), Math.abs(deltaY)) * (deltaX + deltaY > 0 ? 1 : -1);
+      // Calculate current distance from anchor point to mouse position
+      const currentDistance = Math.sqrt(Math.pow(x - anchorPoint.x, 2) + Math.pow(y - anchorPoint.y, 2));
 
-      let scaleMultiplier = 1 + delta / 200;
+      // Calculate scale based on distance ratio
+      const scaleMultiplier = currentDistance / initialDistance;
 
-      if (resizeCorner === 'top-left' || resizeCorner === 'bottom-left') {
-        scaleMultiplier = 1 - delta / 200;
-      }
-
-      const currentScale = selectedLayer === 'background' ? backgroundScale : selectedLayer === 'shirt' ? shirtScale : designScale;
-      const currentPosition = selectedLayer === 'background' ? backgroundPosition : selectedLayer === 'shirt' ? shirtPosition : designPosition;
       const currentImage = selectedLayer === 'background' ? backgroundImage : selectedLayer === 'shirt' ? shirtImage : designImage;
       const onScaleChange = selectedLayer === 'background' ? onBackgroundScaleChange : selectedLayer === 'shirt' ? onShirtScaleChange : onDesignScaleChange;
       const onPositionChange = selectedLayer === 'background' ? onBackgroundPositionChange : selectedLayer === 'shirt' ? onShirtPositionChange : onDesignPositionChange;
 
-      const newScale = Math.max(0.1, Math.min(3, initialScale * scaleMultiplier));
+      const newScale = Math.max(0.01, Math.min(3, initialScale * scaleMultiplier));
       onScaleChange(newScale);
 
-      const oldWidth = currentImage.width * currentScale;
-      const oldHeight = currentImage.height * currentScale;
+      // Calculate new position based on anchor point
       const newWidth = currentImage.width * newScale;
       const newHeight = currentImage.height * newScale;
 
-      let newX = currentPosition.x;
-      let newY = currentPosition.y;
+      let newX, newY;
 
       if (resizeCorner === 'top-left') {
-        newX = currentPosition.x - (newWidth - oldWidth);
-        newY = currentPosition.y - (newHeight - oldHeight);
+        newX = anchorPoint.x - newWidth;
+        newY = anchorPoint.y - newHeight;
       } else if (resizeCorner === 'top-right') {
-        newY = currentPosition.y - (newHeight - oldHeight);
+        newX = anchorPoint.x;
+        newY = anchorPoint.y - newHeight;
       } else if (resizeCorner === 'bottom-left') {
-        newX = currentPosition.x - (newWidth - oldWidth);
+        newX = anchorPoint.x - newWidth;
+        newY = anchorPoint.y;
+      } else { // bottom-right
+        newX = anchorPoint.x;
+        newY = anchorPoint.y;
       }
 
       onPositionChange({ x: newX, y: newY });
@@ -641,6 +772,38 @@ const ImageCanvas = forwardRef(({
         setResizeCorner(corner);
         setDragStart({ x, y });
         setInitialScale(designScale);
+
+        // Calculate anchor point (opposite corner that stays fixed)
+        const scaledWidth = designImage.width * designScale;
+        const scaledHeight = designImage.height * designScale;
+        let anchorX, anchorY, cornerX, cornerY;
+        if (corner === 'top-left') {
+          cornerX = designPosition.x;
+          cornerY = designPosition.y;
+          anchorX = designPosition.x + scaledWidth;
+          anchorY = designPosition.y + scaledHeight;
+        } else if (corner === 'top-right') {
+          cornerX = designPosition.x + scaledWidth;
+          cornerY = designPosition.y;
+          anchorX = designPosition.x;
+          anchorY = designPosition.y + scaledHeight;
+        } else if (corner === 'bottom-left') {
+          cornerX = designPosition.x;
+          cornerY = designPosition.y + scaledHeight;
+          anchorX = designPosition.x + scaledWidth;
+          anchorY = designPosition.y;
+        } else { // bottom-right
+          cornerX = designPosition.x + scaledWidth;
+          cornerY = designPosition.y + scaledHeight;
+          anchorX = designPosition.x;
+          anchorY = designPosition.y;
+        }
+        setAnchorPoint({ x: anchorX, y: anchorY });
+
+        // Calculate initial distance from the actual corner position (not click position) to anchor
+        // This ensures consistent scaling regardless of where exactly the user clicks within the handle
+        const initialDist = Math.sqrt(Math.pow(cornerX - anchorX, 2) + Math.pow(cornerY - anchorY, 2));
+        setInitialDistance(initialDist);
         return;
       }
 
@@ -664,6 +827,38 @@ const ImageCanvas = forwardRef(({
         setResizeCorner(corner);
         setDragStart({ x, y });
         setInitialScale(shirtScale);
+
+        // Calculate anchor point (opposite corner that stays fixed)
+        const scaledWidth = shirtImage.width * shirtScale;
+        const scaledHeight = shirtImage.height * shirtScale;
+        let anchorX, anchorY, cornerX, cornerY;
+        if (corner === 'top-left') {
+          cornerX = shirtPosition.x;
+          cornerY = shirtPosition.y;
+          anchorX = shirtPosition.x + scaledWidth;
+          anchorY = shirtPosition.y + scaledHeight;
+        } else if (corner === 'top-right') {
+          cornerX = shirtPosition.x + scaledWidth;
+          cornerY = shirtPosition.y;
+          anchorX = shirtPosition.x;
+          anchorY = shirtPosition.y + scaledHeight;
+        } else if (corner === 'bottom-left') {
+          cornerX = shirtPosition.x;
+          cornerY = shirtPosition.y + scaledHeight;
+          anchorX = shirtPosition.x + scaledWidth;
+          anchorY = shirtPosition.y;
+        } else { // bottom-right
+          cornerX = shirtPosition.x + scaledWidth;
+          cornerY = shirtPosition.y + scaledHeight;
+          anchorX = shirtPosition.x;
+          anchorY = shirtPosition.y;
+        }
+        setAnchorPoint({ x: anchorX, y: anchorY });
+
+        // Calculate initial distance from the actual corner position (not click position) to anchor
+        // This ensures consistent scaling regardless of where exactly the user clicks within the handle
+        const initialDist = Math.sqrt(Math.pow(cornerX - anchorX, 2) + Math.pow(cornerY - anchorY, 2));
+        setInitialDistance(initialDist);
         return;
       }
 
@@ -687,6 +882,38 @@ const ImageCanvas = forwardRef(({
         setResizeCorner(corner);
         setDragStart({ x, y });
         setInitialScale(backgroundScale);
+
+        // Calculate anchor point (opposite corner that stays fixed)
+        const scaledWidth = backgroundImage.width * backgroundScale;
+        const scaledHeight = backgroundImage.height * backgroundScale;
+        let anchorX, anchorY, cornerX, cornerY;
+        if (corner === 'top-left') {
+          cornerX = backgroundPosition.x;
+          cornerY = backgroundPosition.y;
+          anchorX = backgroundPosition.x + scaledWidth;
+          anchorY = backgroundPosition.y + scaledHeight;
+        } else if (corner === 'top-right') {
+          cornerX = backgroundPosition.x + scaledWidth;
+          cornerY = backgroundPosition.y;
+          anchorX = backgroundPosition.x;
+          anchorY = backgroundPosition.y + scaledHeight;
+        } else if (corner === 'bottom-left') {
+          cornerX = backgroundPosition.x;
+          cornerY = backgroundPosition.y + scaledHeight;
+          anchorX = backgroundPosition.x + scaledWidth;
+          anchorY = backgroundPosition.y;
+        } else { // bottom-right
+          cornerX = backgroundPosition.x + scaledWidth;
+          cornerY = backgroundPosition.y + scaledHeight;
+          anchorX = backgroundPosition.x;
+          anchorY = backgroundPosition.y;
+        }
+        setAnchorPoint({ x: anchorX, y: anchorY });
+
+        // Calculate initial distance from the actual corner position (not click position) to anchor
+        // This ensures consistent scaling regardless of where exactly the user clicks within the handle
+        const initialDist = Math.sqrt(Math.pow(cornerX - anchorX, 2) + Math.pow(cornerY - anchorY, 2));
+        setInitialDistance(initialDist);
         return;
       }
 
@@ -719,40 +946,37 @@ const ImageCanvas = forwardRef(({
     const y = (touch.clientY - rect.top) * scaleY;
 
     if (isResizing && resizeCorner && selectedLayer) {
-      const deltaX = x - dragStart.x;
-      const deltaY = y - dragStart.y;
-      const delta = Math.max(Math.abs(deltaX), Math.abs(deltaY)) * (deltaX + deltaY > 0 ? 1 : -1);
+      // Calculate current distance from anchor point to touch position
+      const currentDistance = Math.sqrt(Math.pow(x - anchorPoint.x, 2) + Math.pow(y - anchorPoint.y, 2));
 
-      let scaleMultiplier = 1 + delta / 200;
+      // Calculate scale based on distance ratio
+      const scaleMultiplier = currentDistance / initialDistance;
 
-      if (resizeCorner === 'top-left' || resizeCorner === 'bottom-left') {
-        scaleMultiplier = 1 - delta / 200;
-      }
-
-      const currentScale = selectedLayer === 'background' ? backgroundScale : selectedLayer === 'shirt' ? shirtScale : designScale;
-      const currentPosition = selectedLayer === 'background' ? backgroundPosition : selectedLayer === 'shirt' ? shirtPosition : designPosition;
       const currentImage = selectedLayer === 'background' ? backgroundImage : selectedLayer === 'shirt' ? shirtImage : designImage;
       const onScaleChange = selectedLayer === 'background' ? onBackgroundScaleChange : selectedLayer === 'shirt' ? onShirtScaleChange : onDesignScaleChange;
       const onPositionChange = selectedLayer === 'background' ? onBackgroundPositionChange : selectedLayer === 'shirt' ? onShirtPositionChange : onDesignPositionChange;
 
-      const newScale = Math.max(0.1, Math.min(3, initialScale * scaleMultiplier));
+      const newScale = Math.max(0.01, Math.min(3, initialScale * scaleMultiplier));
       onScaleChange(newScale);
 
-      const oldWidth = currentImage.width * currentScale;
-      const oldHeight = currentImage.height * currentScale;
+      // Calculate new position based on anchor point
       const newWidth = currentImage.width * newScale;
       const newHeight = currentImage.height * newScale;
 
-      let newX = currentPosition.x;
-      let newY = currentPosition.y;
+      let newX, newY;
 
       if (resizeCorner === 'top-left') {
-        newX = currentPosition.x - (newWidth - oldWidth);
-        newY = currentPosition.y - (newHeight - oldHeight);
+        newX = anchorPoint.x - newWidth;
+        newY = anchorPoint.y - newHeight;
       } else if (resizeCorner === 'top-right') {
-        newY = currentPosition.y - (newHeight - oldHeight);
+        newX = anchorPoint.x;
+        newY = anchorPoint.y - newHeight;
       } else if (resizeCorner === 'bottom-left') {
-        newX = currentPosition.x - (newWidth - oldWidth);
+        newX = anchorPoint.x - newWidth;
+        newY = anchorPoint.y;
+      } else { // bottom-right
+        newX = anchorPoint.x;
+        newY = anchorPoint.y;
       }
 
       onPositionChange({ x: newX, y: newY });

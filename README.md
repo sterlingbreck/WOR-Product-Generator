@@ -1,153 +1,97 @@
 # Product Image Creator
 
-A web application for creating professional product images by layering multiple images together with an intuitive drag-and-drop interface, featuring a sleek black, white, and orange design.
+A web application for creating product images by layering a background with front and back designs, generating 16 variation previews ready for export.
 
-## Features
+## How to Use
 
-- **Three-Layer Image System**: Layer background, shirt/object, and design images
-- **Interactive Canvas**: Click to select layers, drag to reposition, drag corner handles to resize
-- **Layer Management**: Right-click context menu or keyboard delete to remove individual layers
-- **Background Controls**: Adjustable background color and image opacity
-- **Grayscale Conversion**: Live preview of design in grayscale
-- **Export Options**: Choose between PNG (with transparency) or JPG (smaller size)
-- **Image Compression**: Automatic compression for files larger than 2MB
-- **Client-Side Processing**: All image processing happens in your browser - images never leave your device
-- **Modern UI**: Black, white, and orange color scheme with responsive design
+### 1. Upload Images
+
+Use the three upload slots at the top:
+
+- **1. Background Image** — JPG or PNG. This is the base layer (e.g. a product photo). Drag to reposition in the Background preview canvas.
+- **2. Front Design** — PNG with transparency. Applied to all 8 Front Variations.
+- **3. Back Design** — PNG with transparency. Applied to all 8 Back Variations.
+
+### 2. Position the Background
+
+The **Drag to Position** canvas shows the background image at preview size. Click to select it and drag to reposition, or drag corner handles to resize. Press Delete or right-click to remove a layer.
+
+### 3. Upload Product Images into Variations
+
+Each of the 16 variation slots (8 Front, 8 Back) accepts its own product PNG upload. Drag a product image into any slot to populate it — the front or back design will automatically overlay on top.
+
+### 4. Adjust Export Settings
+
+The **Export Settings** bar at the top controls:
+
+- **BG Color** — Canvas background color (color picker or hex input)
+- **BG Opacity** — Background image opacity 0–100% (shown when a background image is loaded)
+- **Format** — PNG (preserves transparency) or JPG (smaller file size)
+- **Grayscale design** — Renders the design layer in grayscale across all canvases
+- **Quality** — JPG quality slider (shown when JPG is selected)
+
+### 5. Export
+
+- **Export Main Image** — Downloads the Background canvas at full resolution (5× upscaled)
+- **Export All Images** — Downloads all populated canvases: main, all Front Variations, and all Back Variations
+- **Export Front N / Export Back N** — Individual export buttons appear below each variation slot once a product image is loaded
+- **Clear All** — Resets all images and settings
 
 ## Tech Stack
 
-- **React** - Component-based UI framework
-- **Vite** - Fast build tool and dev server
-- **Tailwind CSS** - Utility-first CSS framework
-- **HTML5 Canvas API** - Native image manipulation
-- **react-dropzone** - Drag-and-drop file uploads
-- **browser-image-compression** - Client-side image compression
+- **React** — Component-based UI
+- **Vite** — Build tool and dev server
+- **Tailwind CSS** — Utility-first styling
+- **HTML5 Canvas API** — Image compositing and export
+- **react-dropzone** — Drag-and-drop file uploads
+- **browser-image-compression** — Client-side compression for large exports
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js (version 20.19+ or 21.x)
-- npm or yarn
+- Node.js 20.19+ or 21.x
 
 ### Installation
 
-1. Clone the repository:
 ```bash
 git clone https://github.com/sterlingbreck/product-image-maker.git
 cd product-image-maker
-```
-
-2. Install dependencies:
-```bash
 npm install
 ```
 
 ### Running the Application
 
-**Start the development server:**
 ```bash
 npm run dev
 ```
 
-The application will start on `http://localhost:5173` (or the next available port if 5173 is in use).
+Opens at `http://localhost:5173`. Stop with `Ctrl + C`.
 
-**Stop the development server:**
-
-Press `Ctrl + C` in the terminal where the server is running.
-
-Alternatively, you can kill the process from another terminal:
-```bash
-pkill -f vite
-```
-
-**To run again after stopping:**
-
-Simply navigate to the project directory and run:
-```bash
-cd /path/to/product-image-maker
-npm run dev
-```
-
-### Building for Production
+### Production Build
 
 ```bash
 npm run build
-```
-
-The production-ready files will be in the `dist` directory.
-
-**Preview the production build:**
-```bash
 npm run preview
 ```
-
-## How to Use
-
-1. **Upload Background Image**: Drag and drop or click to select a JPG or PNG background image
-2. **Upload Shirt/Object**: Drag and drop or click to select a PNG image with transparency
-3. **Upload Design**: Drag and drop or click to select a PNG design with transparency
-4. **Select & Position**: Click an image to select it, then drag to move or drag corner handles to resize
-5. **Delete Layers**: Press Delete key or right-click on an image to remove it
-6. **Adjust Settings**:
-   - Change canvas background color
-   - Adjust background image opacity (0-100%)
-   - Toggle grayscale for design layer
-7. **Export**: Choose format (PNG/JPG) and click "Export Image" to download
-
-## Features Detail
-
-### Supported Formats
-
-- **Background Image**: JPG or PNG
-- **Shirt/Object Image**: PNG (transparency supported)
-- **Design Image**: PNG (transparency supported)
-- **Output Formats**: PNG (preserves transparency) or JPG (smaller file size)
-
-### Image Processing
-
-- Canvas size: 1200x1200px
-- Images automatically scaled and centered on upload
-- Automatic compression for files larger than 2MB
-- Client-side processing ensures privacy and instant results
-
-### Controls
-
-- **Click to Select**: Select any layer by clicking on it
-- **Drag to Move**: Drag selected layer to reposition
-- **Drag Corners**: Drag corner handles to resize
-- **Delete Key**: Remove selected layer
-- **Right-Click Menu**: Context menu with delete option
-- **Background Color Picker**: Set canvas background color with color picker or hex input
-- **Opacity Control**: Adjust background image opacity with percentage input
-- **Grayscale Toggle**: Convert design to grayscale with live preview
-- **Clear All**: Remove all images and start over
-
-## Browser Compatibility
-
-- Chrome (latest)
-- Firefox (latest)
-- Safari (latest)
-- Edge (latest)
-- Mobile browsers with touch support
-
-## Privacy
-
-All image processing happens entirely in your browser using the HTML5 Canvas API. Your images are never uploaded to any server and never leave your device.
 
 ## Project Structure
 
 ```
 src/
 ├── components/
-│   ├── ImageUploader.jsx    # Drag-and-drop upload component
-│   ├── ImageCanvas.jsx       # Interactive canvas with layer management
-│   ├── ImageControls.jsx     # Position and scale controls
-│   └── ExportPanel.jsx       # Export settings and download
-├── App.jsx                   # Main application component
-└── index.css                 # Tailwind CSS imports
+│   ├── ImageUploader.jsx   # Drag-and-drop upload component
+│   ├── ImageCanvas.jsx     # Interactive background positioning canvas
+│   ├── PreviewCanvas.jsx   # Read-only variation preview canvas
+│   └── ExportPanel.jsx     # Export settings bar
+├── App.jsx                 # Main state and layout
+└── index.css               # Tailwind CSS imports
 ```
+
+## Privacy
+
+All image processing happens in your browser. Images are never uploaded to any server and never leave your device.
 
 ## License
 
-This project is created for WOR use.
+Created for WOR use.
